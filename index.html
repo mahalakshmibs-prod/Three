@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<meta name="theme-color" content="#004D9C"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="PayZapp"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icons/icon-192.png"/>
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-192.png"/>
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192.png"/>
+<title>PayZapp Search · Complete Prototype</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script>
+  tailwind.config = {
+    theme: { extend: { colors: { 'pz-navy': '#0A1F44', 'pz-blue-light': '#E3F2FD', 'pz-green': '#2E7D32' }, borderRadius: { 'pz-card': '24px' } } }
+  }
+</script>
+<style>
+  :root { --pz-blue: #004D9C; --pz-lime: #A3E635; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:0; background:#e0e0e0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; height:100vh; overflow:hidden; }
+
+  /* ── Layout ── */
+  #app { position:relative; max-width:430px; margin:0 auto; height:100vh; overflow:hidden; background:white; box-shadow:0 0 40px rgba(0,0,0,0.2); }
+  .screen { position:absolute; top:0; left:0; width:100%; height:100%; background:white; transition:transform 0.36s cubic-bezier(0.25,0.46,0.45,0.94); will-change:transform; }
+  .screen.s-hidden { transform:translateX(100%); pointer-events:none; }
+  .screen.s-active { transform:translateX(0); }
+
+  /* ── Home ── */
+  .hero-gradient { background:linear-gradient(180deg,#A5E7FF 0%,#FFFFFF 100%); }
+  .card-shadow { box-shadow:0 4px 20px rgba(0,0,0,0.05); }
+  .fab-shadow { box-shadow:0 4px 15px rgba(33,150,243,0.4); }
+
+  /* ── Shared search header ── */
+  .search-header { padding-top:48px; padding-bottom:14px; padding-left:16px; padding-right:16px; border-bottom:1px solid #F1F5F9; background:white; z-index:10; flex-shrink:0; }
+  .search-pill { display:flex; align-items:center; gap:10px; background:#F1F5F9; border-radius:99px; padding:10px 16px; }
+
+  /* ── Pre-search ── */
+  .app-content { overflow-y:auto; flex:1; scrollbar-width:none; }
+  .app-content::-webkit-scrollbar { display:none; }
+  .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
+  .no-scrollbar::-webkit-scrollbar { display:none; }
+  .ticker-container { height:20px; overflow:hidden; }
+  .ticker-wrapper { display:flex; flex-direction:column; animation:ticker-slide 10.5s cubic-bezier(0.45,0.05,0.55,0.95) infinite; }
+  .ticker-item { height:20px; line-height:20px; display:flex; align-items:center; }
+  @keyframes ticker-slide { 0%,12.38%{transform:translateY(0)}14.28%{transform:translateY(-20px)}14.29%,26.66%{transform:translateY(-20px)}28.57%{transform:translateY(-40px)}28.58%,40.95%{transform:translateY(-40px)}42.85%{transform:translateY(-60px)}42.86%,55.23%{transform:translateY(-60px)}57.14%{transform:translateY(-80px)}57.15%,69.52%{transform:translateY(-80px)}71.42%{transform:translateY(-100px)}71.43%,83.81%{transform:translateY(-100px)}85.71%{transform:translateY(-120px)}85.72%,98.10%{transform:translateY(-120px)}100%{transform:translateY(-140px)} }
+  .chip-stack { display:flex; flex-direction:column; gap:6px; }
+
+  /* ── During-search suggestions ── */
+  .suggestion-row { display:flex; align-items:center; padding:11px 16px; gap:12px; cursor:pointer; transition:background 0.1s; border-bottom:0.5px solid #F1F5F9; }
+  .suggestion-row:active { background:#EFF6FF; }
+  .suggestion-icon { width:36px; height:36px; border-radius:10px; background:#EFF6FF; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .suggestion-icon.recent { background:#F8FAFC; }
+  .suggestion-primary { font-size:14px; font-weight:600; color:#1E293B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .suggestion-primary .match { color:var(--pz-blue); }
+  .suggestion-chevron { color:#CBD5E1; font-size:18px; flex-shrink:0; }
+
+  /* ── Zero / empty state ── */
+  .zero-state { padding:28px 16px 16px; text-align:center; }
+  .zero-state-msg { font-size:13px; color:#94A3B8; margin-bottom:18px; }
+  .zero-state-label { font-size:10px; font-weight:700; color:#9CA3AF; text-transform:uppercase; letter-spacing:0.1em; text-align:left; margin-bottom:10px; }
+  .zero-tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .zero-tile { display:flex; flex-direction:column; align-items:center; background:white; border:1px solid #F1F5F9; border-radius:14px; padding:12px 6px 10px; box-shadow:0 1px 4px rgba(0,0,0,0.04); }
+
+  /* ── Post-search ── */
+  .ps-row { display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:0.5px solid #F8FAFC; cursor:pointer; transition:background 0.1s; }
+  .ps-row:active { background:#F8FAFC; }
+  .ps-icon { width:38px; height:38px; border-radius:10px; background:#EFF6FF; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .ps-title { font-size:14px; font-weight:600; color:#1E293B; line-height:1.3; }
+  .ps-subtext { font-size:12px; color:#94A3B8; margin-top:2px; line-height:1.3; }
+  .ps-chevron { color:#CBD5E1; font-size:18px; flex-shrink:0; margin-left:auto; }
+  .phase2-notice { margin:10px 16px; background:#FEF9EC; border:1px solid #FDE68A; border-radius:10px; padding:8px 12px; font-size:11px; font-weight:600; color:#92400E; display:flex; align-items:center; gap:6px; }
+
+  /* ── Keyword chips (post-search) ── */
+  #psKeywordChips::-webkit-scrollbar { display:none; }
+  .kw-chip { flex-shrink:0; padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600; cursor:pointer; border:1.5px solid #E2E8F0; background:white; color:#475569; transition:all 0.14s; white-space:nowrap; }
+  .kw-chip:hover { border-color:var(--pz-blue); color:var(--pz-blue); background:#EFF6FF; }
+  .kw-chip.kw-active { border-color:var(--pz-blue); background:#EFF6FF; color:var(--pz-blue); }
+
+  /* ── Top Match card (V1) ── */
+  .top-match-card { margin:14px 16px 4px; background:linear-gradient(135deg,#EBF4FF 0%,#DBEAFE 100%); border:1.5px solid #BFDBFE; border-radius:18px; padding:14px 14px; box-shadow:0 4px 16px rgba(0,77,156,0.1); }
+  .top-match-label { font-size:9px; font-weight:800; letter-spacing:0.14em; color:var(--pz-blue); text-transform:uppercase; margin-bottom:10px; }
+  .top-match-row { display:flex; align-items:center; gap:12px; }
+  .top-match-icon { width:44px; height:44px; border-radius:12px; background:white; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 8px rgba(0,77,156,0.12); }
+  .top-match-title { font-size:15px; font-weight:700; color:#0F172A; flex:1; }
+  .btn-filled { background:var(--pz-blue); color:white; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:700; cursor:pointer; flex-shrink:0; box-shadow:0 2px 10px rgba(0,77,156,0.3); }
+  .btn-ghost { background:transparent; color:var(--pz-blue); border:1.5px solid #BFDBFE; border-radius:10px; padding:8px 14px; font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0; }
+
+  /* ── Soft top match label (V2) ── */
+  .top-result-pill { display:inline-flex; align-items:center; background:#EBF4FF; border:1px solid #BFDBFE; border-radius:6px; padding:2px 8px; font-size:9.5px; font-weight:700; color:var(--pz-blue); letter-spacing:0.05em; margin:12px 16px 6px; }
+
+  /* ── Variant tabs (post-search) ── */
+  .ps-tabs { display:flex; gap:6px; padding:10px 16px 0; overflow-x:auto; scrollbar-width:none; flex-shrink:0; }
+  .ps-tabs::-webkit-scrollbar { display:none; }
+  .ps-tab { flex-shrink:0; padding:6px 14px; border-radius:20px; font-size:11.5px; font-weight:700; cursor:pointer; border:1.5px solid #E2E8F0; background:white; color:#64748B; transition:all 0.14s; }
+  .ps-tab.active { border-color:var(--pz-blue); background:var(--pz-blue); color:white; }
+  .ps-tab-divider { height:1px; background:#F1F5F9; margin:10px 0 0; flex-shrink:0; }
+
+  /* ── Material symbols ── */
+  .ms { font-family:'Material Symbols Outlined'; font-weight:normal; font-style:normal; font-size:22px; line-height:1; letter-spacing:normal; text-transform:none; display:inline-block; white-space:nowrap; word-wrap:normal; direction:ltr; -webkit-font-smoothing:antialiased; }
+
+  /* Kill browser search-input decorations */
+  input[type="text"]:focus, input[type="search"]:focus { outline:none !important; box-shadow:none !important; border:none !important; }
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-results-button,
+  input[type="search"]::-webkit-search-results-decoration { display:none; }
+
+  /* ── Variant badge (fixed) ── */
+  .variant-badge { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:9999; background:#0A1F44; color:white; font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; padding:6px 14px; border-radius:99px; white-space:nowrap; pointer-events:none; opacity:0.85; }
+
+  #screen2,#screen3,#screen4 { display:flex; flex-direction:column; }
+</style>
+</head>
+<body>
+
+<div class="variant-badge" id="variantBadge">Pre-Search</div>
+
+<div id="app">
+
+  <!-- ════════════════════════════════════
+       SCREEN 1: Home
+  ════════════════════════════════════ -->
+  <div id="screen1" class="screen s-active overflow-auto pb-24">
+    <section class="hero-gradient px-4 pt-4 pb-6">
+      <div class="flex justify-between items-center mb-6">
+        <div class="w-10 h-10 bg-slate-200/50 rounded-full flex items-center justify-center">
+          <svg class="w-6 h-6 text-slate-600" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        </div>
+        <div class="flex space-x-3">
+          <button id="searchBtn" class="w-10 h-10 bg-white/40 rounded-full flex items-center justify-center active:scale-95 transition-transform">
+            <svg class="w-5 h-5 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          </button>
+          <div class="w-10 h-10 bg-white/40 rounded-full flex items-center justify-center">
+            <svg class="w-5 h-5 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-between items-start">
+        <div class="max-w-[60%]">
+          <h1 class="text-2xl font-bold text-pz-navy leading-tight mb-2">Add Your Cards to PayZapp</h1>
+          <p class="text-slate-600 text-sm mb-4">Make payments faster &amp; effortlessly with just a tap</p>
+          <button class="bg-white px-5 py-2 rounded-full text-pz-navy font-bold text-sm flex items-center shadow-sm border border-gray-100">Add Now <svg class="w-3 h-3 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg></button>
+        </div>
+        <div class="relative w-32 h-32">
+          <div class="absolute right-[-10px] top-0 transform rotate-[15deg] w-32 h-20 bg-blue-400 rounded-lg shadow-lg opacity-80"></div>
+          <div class="absolute right-0 top-4 transform rotate-[5deg] w-32 h-20 bg-sky-300 rounded-lg shadow-md flex items-center justify-center"><div class="w-8 h-8 border-2 border-white/50 rounded flex items-center justify-center"><div class="w-4 h-4 bg-white/40 rounded-sm"></div></div></div>
+        </div>
+      </div>
+      <div class="flex justify-center mt-6 space-x-1">
+        <div class="w-6 h-1.5 bg-slate-600 rounded-full"></div>
+        <div class="w-1.5 h-1.5 bg-slate-300 rounded-full"></div>
+        <div class="w-1.5 h-1.5 bg-slate-300 rounded-full"></div>
+      </div>
+    </section>
+    <div class="px-4 -mt-4 relative z-10 flex space-x-3 overflow-x-hidden">
+      <div class="flex-1 bg-[#FFF9E6] border border-orange-100 rounded-2xl p-3 flex items-center justify-between relative">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 bg-white rounded-lg p-1 border border-gray-100"><div class="w-full h-full bg-blue-600 rounded flex flex-col items-center justify-center text-[6px] text-white font-bold"><span>BESCOM</span></div></div>
+          <div>
+            <div class="text-xs font-bold text-slate-800">Bangalore electrici... xx1234</div>
+            <div class="flex items-center text-[10px] font-bold text-pz-green mt-0.5"><span class="w-3 h-3 bg-pz-green rounded-full text-white flex items-center justify-center mr-1 text-[8px]">✓</span>GET 20 CASHPOINTS</div>
+          </div>
+        </div>
+        <button class="bg-white px-4 py-1.5 rounded-lg text-xs font-bold text-slate-800 border border-gray-200 shadow-sm">Pay</button>
+        <div class="absolute -top-2 -right-2 bg-white border border-gray-200 rounded-full w-5 h-5 flex items-center justify-center shadow-sm"><span class="text-gray-400 text-[10px]">✕</span></div>
+      </div>
+      <div class="w-12 bg-white border border-gray-100 rounded-l-2xl p-3 flex items-center"><div class="w-8 h-8 bg-red-100 rounded-lg"></div></div>
+    </div>
+    <section class="mx-4 mt-6 bg-white rounded-pz-card border border-pz-blue-light card-shadow overflow-hidden">
+      <div class="grid grid-cols-4 gap-2 p-6 pb-4">
+        <div class="flex flex-col items-center text-center"><div class="w-14 h-14 bg-blue-500 rounded-2xl flex items-center justify-center mb-2"><svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></div><span class="text-[11px] font-semibold text-slate-700 leading-tight">Scan any<br/>QR</span></div>
+        <div class="flex flex-col items-center text-center"><div class="w-14 h-14 bg-blue-600 rounded-2xl flex items-center justify-center mb-2"><div class="w-full h-full bg-gradient-to-br from-blue-400 to-blue-700 flex items-center justify-center rounded-2xl"><svg class="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></div></div><span class="text-[11px] font-semibold text-slate-700 leading-tight">Pay<br/>Anyone</span></div>
+        <div class="flex flex-col items-center text-center"><div class="w-14 h-14 bg-blue-500 rounded-2xl flex items-center justify-center mb-2"><svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></div><span class="text-[11px] font-semibold text-slate-700 leading-tight">Self/Bank<br/>Transfer</span></div>
+        <div class="flex flex-col items-center text-center"><div class="w-14 h-14 bg-blue-500 rounded-2xl flex items-center justify-center mb-2"><svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></div><span class="text-[11px] font-semibold text-slate-700 leading-tight">Check<br/>Balance</span></div>
+      </div>
+      <div class="flex items-center border-t border-pz-blue-light">
+        <div class="flex-[1.5] py-3 px-4 flex items-center border-r border-pz-blue-light"><span class="font-bold italic text-slate-800 text-xs mr-2">UPI</span><span class="text-slate-500 text-[11px]">ID: 8281908756@pz</span></div>
+        <div class="flex-1 py-3 px-4 flex items-center justify-center space-x-2"><svg class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg><span class="text-slate-800 font-bold text-xs">My QR</span></div>
+      </div>
+    </section>
+    <section class="px-4 mt-8 grid grid-cols-4 gap-4">
+      <div class="flex flex-col items-center"><div class="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mb-2"><svg class="w-6 h-6 text-blue-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></div><span class="text-[10px] font-bold text-slate-700 text-center leading-tight">Bill &amp;<br/>Recharges</span></div>
+      <div class="flex flex-col items-center"><div class="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mb-2"><svg class="w-6 h-6 text-blue-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></div><span class="text-[10px] font-bold text-slate-700 text-center leading-tight">Offers &amp;<br/>Cashpoints</span></div>
+      <div class="flex flex-col items-center"><div class="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mb-2"><svg class="w-6 h-6 text-blue-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></div><span class="text-[10px] font-bold text-slate-700 text-center leading-tight">PayZapp<br/>Wallet</span></div>
+      <div class="flex flex-col items-center"><div class="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mb-2"><svg class="w-6 h-6 text-blue-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></div><span class="text-[10px] font-bold text-slate-700 text-center leading-tight">Passbook &amp;<br/>Insights</span></div>
+    </section>
+    <section class="px-4 mt-8 mb-4">
+      <div class="bg-slate-800 rounded-pz-card p-5 relative overflow-hidden flex items-center justify-between">
+        <div class="z-10"><div class="inline-flex items-center bg-[#423A25] px-2 py-0.5 rounded-full mb-3"><span class="text-amber-400 text-[10px] mr-1">⚡</span><span class="text-amber-100 text-[9px] font-bold uppercase tracking-wider">Limited time offer</span></div><h2 class="text-white font-bold text-base mb-1">Get Pixel Credit Card</h2><p class="text-slate-300 text-[11px] mb-4">Earn up to 5% cashback at 0 fee</p><button class="text-white text-sm font-bold flex items-center">Apply Now <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg></button></div>
+        <div class="relative w-24 h-24"><div class="absolute right-0 top-0 w-16 h-20 bg-cyan-400 rounded-lg transform rotate-[-10deg] border border-white/20"></div><div class="absolute right-4 top-2 w-16 h-20 bg-pink-500 rounded-lg transform rotate-[-5deg] border border-white/20"></div><div class="absolute right-8 top-4 w-16 h-20 bg-yellow-400 rounded-lg border border-white/20"></div></div>
+      </div>
+    </section>
+    <!-- Bottom nav -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-pz-navy h-20 flex items-center justify-between px-6 z-50">
+      <div class="flex flex-col items-center"><div class="bg-blue-900/40 w-12 h-8 rounded-full flex items-center justify-center mb-1"><span class="text-white text-lg font-bold">₹</span></div><span class="text-white text-[11px] font-bold">Pay</span></div>
+      <div class="flex flex-col items-center"><svg class="w-6 h-6 text-slate-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg><span class="text-slate-400 text-[11px] font-bold">Cards</span></div>
+      <div class="w-12"></div>
+      <div class="flex flex-col items-center"><svg class="w-6 h-6 text-slate-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg><span class="text-slate-400 text-[11px] font-bold">Shop</span></div>
+      <div class="flex flex-col items-center"><svg class="w-6 h-6 text-slate-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg><span class="text-slate-400 text-[11px] font-bold">Bank</span></div>
+      <div class="absolute left-1/2 -top-8 -translate-x-1/2"><div class="w-20 h-20 bg-white rounded-full flex items-center justify-center p-1"><div class="w-full h-full rounded-full bg-gradient-to-b from-blue-400 to-blue-600 flex items-center justify-center fab-shadow"><svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></div></div></div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 2: Pre-Search
+  ════════════════════════════════════ -->
+  <div id="screen2" class="screen s-hidden">
+    <header class="search-header">
+      <div class="search-pill">
+        <button id="backBtn2" class="flex items-center justify-center active:scale-90 transition-transform flex-shrink-0">
+          <span class="ms text-gray-500" style="font-size:20px;">arrow_back_ios_new</span>
+        </button>
+        <div class="flex-1 relative overflow-hidden">
+          <div id="tickerWrap" class="ticker-container text-sm text-gray-400 pointer-events-none">
+            <div class="ticker-wrapper">
+              <div class="ticker-item">Send money to Ravi</div>
+              <div class="ticker-item">View recent transactions</div>
+              <div class="ticker-item">Pay anyone</div>
+              <div class="ticker-item">Find loan offers</div>
+              <div class="ticker-item">Check balance</div>
+              <div class="ticker-item">Send money to Ravi</div>
+            </div>
+          </div>
+          <input id="searchInput" type="search" autocomplete="off" autocorrect="off" spellcheck="false"
+            class="absolute inset-0 w-full h-full bg-transparent text-sm text-gray-800 outline-none border-none"
+            style="caret-color:var(--pz-blue);" placeholder=""/>
+        </div>
+      </div>
+    </header>
+    <main class="app-content px-4">
+      <!-- Recents -->
+      <section class="mt-6">
+        <h2 class="text-[12px] font-bold text-gray-400 uppercase tracking-widest mb-3">Recent</h2>
+        <div class="chip-stack">
+          <div class="flex overflow-x-auto gap-2 no-scrollbar">
+            <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-2 rounded-full flex-shrink-0"><span class="ms text-gray-400" style="font-size:17px;">history</span><span class="text-[13px] font-medium text-gray-700">Airtel Recharge</span></div>
+            <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-2 rounded-full flex-shrink-0"><span class="ms text-gray-400" style="font-size:17px;">history</span><span class="text-[13px] font-medium text-gray-700">Rahul UPI</span></div>
+            <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-2 rounded-full flex-shrink-0"><span class="ms text-gray-400" style="font-size:17px;">history</span><span class="text-[13px] font-medium text-gray-700">Zomato Pay</span></div>
+          </div>
+          <div class="flex overflow-x-auto gap-2 no-scrollbar">
+            <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-2 rounded-full flex-shrink-0"><span class="ms text-gray-400" style="font-size:17px;">history</span><span class="text-[13px] font-medium text-gray-700">Electricity Bill</span></div>
+            <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-2 rounded-full flex-shrink-0"><span class="ms text-gray-400" style="font-size:17px;">history</span><span class="text-[13px] font-medium text-gray-700">Priya Sharma</span></div>
+            <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-2 rounded-full flex-shrink-0"><span class="ms text-gray-400" style="font-size:17px;">history</span><span class="text-[13px] font-medium text-gray-700">Credit Card</span></div>
+          </div>
+        </div>
+      </section>
+      <!-- Popular Categories -->
+      <section class="mt-9">
+        <h2 class="text-[12px] font-bold text-gray-400 uppercase tracking-widest mb-5">Popular Categories</h2>
+        <div class="grid grid-cols-3 gap-3 mb-3">
+          <div class="flex flex-col items-center text-center bg-white border border-gray-100 rounded-2xl py-4 px-2 shadow-sm"><div class="w-[52px] h-[52px] bg-blue-50 rounded-xl flex items-center justify-center mb-2"><span class="ms" style="color:var(--pz-blue);font-size:26px;">account_balance_wallet</span></div><span class="text-[12px] font-semibold text-gray-700 leading-tight">Check Balance</span></div>
+          <div class="flex flex-col items-center text-center bg-white border border-gray-100 rounded-2xl py-4 px-2 shadow-sm"><div class="w-[52px] h-[52px] bg-blue-50 rounded-xl flex items-center justify-center mb-2"><span class="ms" style="color:var(--pz-blue);font-size:26px;">contacts</span></div><span class="text-[12px] font-semibold text-gray-700 leading-tight">Find Contacts</span></div>
+          <div class="flex flex-col items-center text-center bg-white border border-gray-100 rounded-2xl py-4 px-2 shadow-sm"><div class="w-[52px] h-[52px] bg-blue-50 rounded-xl flex items-center justify-center mb-2"><span class="ms" style="color:var(--pz-blue);font-size:26px;">swap_horiz</span></div><span class="text-[12px] font-semibold text-gray-700 leading-tight">Bank Transfer</span></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex flex-col items-center text-center bg-white border border-gray-100 rounded-2xl py-4 px-2 shadow-sm"><div class="w-[52px] h-[52px] bg-blue-50 rounded-xl flex items-center justify-center mb-2"><span class="ms" style="color:var(--pz-blue);font-size:26px;">card_giftcard</span></div><span class="text-[12px] font-semibold text-gray-700 leading-tight">Offers &amp; Rewards</span></div>
+          <div class="flex flex-col items-center text-center bg-white border border-gray-100 rounded-2xl py-4 px-2 shadow-sm"><div class="w-[52px] h-[52px] bg-blue-50 rounded-xl flex items-center justify-center mb-2"><span class="ms" style="color:var(--pz-blue);font-size:26px;">qr_code</span></div><span class="text-[12px] font-semibold text-gray-700 leading-tight">My QR</span></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-6">
+          <button class="flex items-center justify-center gap-2 border border-gray-300 px-4 py-3 rounded-xl bg-transparent w-full"><span class="ms text-gray-500" style="font-size:22px;">help_outline</span><span class="text-[14px] font-semibold text-gray-600">Help</span></button>
+          <button class="flex items-center justify-center gap-2 border border-gray-300 px-4 py-3 rounded-xl bg-transparent w-full"><span class="ms text-gray-500" style="font-size:22px;">receipt_long</span><span class="text-[14px] font-semibold text-gray-600">Transaction History</span></button>
+        </div>
+      </section>
+      <!-- Offers & Rewards -->
+      <section class="mt-9 mb-8">
+        <div class="flex items-center justify-between mb-4"><h2 class="text-[12px] font-bold text-gray-400 uppercase tracking-widest">Offers &amp; Rewards</h2><button class="text-[12px] font-semibold" style="color:var(--pz-blue);">Show more →</button></div>
+        <div class="grid grid-cols-4 gap-2">
+          <div class="rounded-xl overflow-hidden border border-blue-100 bg-blue-50/60 flex flex-col items-center py-3 px-1"><span class="text-[22px] font-black leading-none" style="color:var(--pz-blue);">21</span><span class="text-[9px] font-bold text-blue-400 uppercase tracking-wide mt-0.5">CASHPOINTS</span><div class="w-full h-px bg-blue-100 my-2"></div><span class="text-[11px] font-semibold text-gray-500 text-center leading-tight">Electricity</span></div>
+          <div class="rounded-xl overflow-hidden border border-blue-100 bg-blue-50/60 flex flex-col items-center py-3 px-1"><span class="text-[22px] font-black leading-none" style="color:var(--pz-blue);">1000</span><span class="text-[9px] font-bold text-blue-400 uppercase tracking-wide mt-0.5">CASHPOINTS</span><div class="w-full h-px bg-blue-100 my-2"></div><span class="text-[11px] font-semibold text-gray-500 text-center leading-tight">Shop Offer</span></div>
+          <div class="rounded-xl overflow-hidden border border-blue-100 bg-blue-50/60 flex flex-col items-center py-3 px-1"><span class="text-[22px] font-black leading-none" style="color:var(--pz-blue);">6</span><span class="text-[9px] font-bold text-blue-400 uppercase tracking-wide mt-0.5">CASHPOINTS</span><div class="w-full h-px bg-blue-100 my-2"></div><span class="text-[11px] font-semibold text-gray-500 text-center leading-tight">Gas Bill</span></div>
+          <div class="rounded-xl overflow-hidden border border-blue-100 bg-blue-50/60 flex flex-col items-center py-3 px-1"><span class="text-[22px] font-black leading-none" style="color:var(--pz-blue);">50</span><span class="text-[9px] font-bold text-blue-400 uppercase tracking-wide mt-0.5">CASHPOINTS</span><div class="w-full h-px bg-blue-100 my-2"></div><span class="text-[11px] font-semibold text-gray-500 text-center leading-tight">Recharge</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 3: During Search (V1 — 1 char, no subtext)
+  ════════════════════════════════════ -->
+  <div id="screen3" class="screen s-hidden">
+    <header class="search-header">
+      <div class="search-pill">
+        <button id="backBtn3" class="flex items-center justify-center active:scale-90 transition-transform flex-shrink-0">
+          <span class="ms text-gray-500" style="font-size:20px;">arrow_back_ios_new</span>
+        </button>
+        <input id="liveSearchInput" type="text" autocomplete="off" autocorrect="off" spellcheck="false"
+          class="flex-1 bg-transparent text-sm font-medium text-slate-800 outline-none border-none"
+          style="caret-color:var(--pz-blue);-webkit-appearance:none;appearance:none;" placeholder="Search PayZapp"/>
+        <button id="clearSearchBtn" class="flex-shrink-0 hidden">
+          <span class="ms text-gray-400" style="font-size:18px;">cancel</span>
+        </button>
+      </div>
+    </header>
+    <div id="suggestionList" class="flex-1 overflow-y-auto" style="scrollbar-width:none;-webkit-overflow-scrolling:touch;"></div>
+  </div>
+
+  <!-- ════════════════════════════════════
+       SCREEN 4: Post-Search (5 variants)
+  ════════════════════════════════════ -->
+  <div id="screen4" class="screen s-hidden">
+    <!-- Search header (non-editable, shows query) -->
+    <header class="search-header">
+      <div class="search-pill">
+        <button id="backBtn4" class="flex items-center justify-center active:scale-90 transition-transform flex-shrink-0">
+          <span class="ms text-gray-500" style="font-size:20px;">arrow_back_ios_new</span>
+        </button>
+        <span id="psQueryDisplay" class="flex-1 text-sm font-medium text-slate-800"></span>
+        <button id="editSearchBtn" class="flex-shrink-0">
+          <span class="ms text-gray-400" style="font-size:18px;">edit</span>
+        </button>
+      </div>
+    </header>
+    <!-- Variant tabs -->
+    <div class="ps-tabs" id="psTabs">
+      <button class="ps-tab active" data-v="1">V1</button>
+      <button class="ps-tab" data-v="2">V2</button>
+      <button class="ps-tab" data-v="3">V3</button>
+      <button class="ps-tab" data-v="4">V4</button>
+      <button class="ps-tab" data-v="5">V5</button>
+      <button class="ps-tab" data-v="6">V6</button>
+    </div>
+    <!-- Keyword suggestion chips -->
+    <div style="display:flex;gap:8px;padding:10px 16px 0;overflow-x:auto;scrollbar-width:none;flex-shrink:0;" id="psKeywordChips">
+      <button onclick="applyKeyword('send')"        class="kw-chip">Send Money</button>
+      <button onclick="applyKeyword('balance')"     class="kw-chip">Check Balance</button>
+      <button onclick="applyKeyword('recharge')"    class="kw-chip">Recharge</button>
+      <button onclick="applyKeyword('offer')"       class="kw-chip">Offers</button>
+      <button onclick="applyKeyword('bescom')"      class="kw-chip">BESCOM</button>
+      <button onclick="applyKeyword('electricity')" class="kw-chip">Electricity</button>
+      <button onclick="applyKeyword('cashpoint')"   class="kw-chip">Cash Points</button>
+      <button onclick="applyKeyword('flower aura')" class="kw-chip">Flower Aura</button>
+      <button onclick="applyKeyword('swiggy')"      class="kw-chip">Swiggy</button>
+      <button onclick="applyKeyword('scan')"        class="kw-chip">Scan QR</button>
+    </div>
+    <div class="ps-tab-divider" style="margin-top:10px;"></div>
+    <!-- Results area -->
+    <div id="postSearchResults" class="flex-1 overflow-y-auto" style="scrollbar-width:none;-webkit-overflow-scrolling:touch;"></div>
+  </div>
+
+</div><!-- #app -->
+
+<script>
+// ═══════════════════════════════════════════
+// MERCHANT LOGOS (SVG inline / initials avatars)
+// ═══════════════════════════════════════════
+function merchantLogo(key) {
+  // Returns inner HTML for the .ps-icon div — either a styled initials badge or branded colour block
+  const logos = {
+    bescom: `<div style="width:34px;height:34px;border-radius:8px;background:#003087;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;">
+               <span style="font-size:7px;font-weight:900;color:#FFD700;letter-spacing:0.04em;">BESCOM</span>
+             </div>`,
+    airtel: `<div style="width:34px;height:34px;border-radius:8px;background:#E40000;display:flex;align-items:center;justify-content:center;">
+               <span style="font-size:8px;font-weight:900;color:white;letter-spacing:0.02em;">airtel</span>
+             </div>`,
+    swiggy: `<div style="width:34px;height:34px;border-radius:8px;background:#FC8019;display:flex;align-items:center;justify-content:center;">
+               <span style="font-size:8px;font-weight:900;color:white;">Swiggy</span>
+             </div>`,
+    myntra: `<div style="width:34px;height:34px;border-radius:8px;background:#FF3F6C;display:flex;align-items:center;justify-content:center;">
+               <span style="font-size:8px;font-weight:900;color:white;">Myntra</span>
+             </div>`,
+    giva:   `<div style="width:34px;height:34px;border-radius:8px;background:#1A1A2E;display:flex;align-items:center;justify-content:center;">
+               <span style="font-size:9px;font-weight:900;color:#FFD700;">GIVA</span>
+             </div>`,
+    flower_aura: `<div style="width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#FF6B9D,#C44569);display:flex;align-items:center;justify-content:center;">
+               <span style="font-size:7px;font-weight:900;color:white;text-align:center;line-height:1.1;">Flower<br>Aura</span>
+             </div>`,
+    hdfc:  `<div style="width:34px;height:34px;border-radius:8px;background:#004C97;display:flex;align-items:center;justify-content:center;"><span style="font-size:8px;font-weight:900;color:white;">HDFC</span></div>`,
+    idfc:  `<div style="width:34px;height:34px;border-radius:8px;background:#5B2D8E;display:flex;align-items:center;justify-content:center;"><span style="font-size:8px;font-weight:900;color:white;">IDFC</span></div>`,
+    kotak: `<div style="width:34px;height:34px;border-radius:8px;background:#ED1B24;display:flex;align-items:center;justify-content:center;"><span style="font-size:8px;font-weight:900;color:white;">Kotak</span></div>`,
+    bob:   `<div style="width:34px;height:34px;border-radius:8px;background:#F7941D;display:flex;align-items:center;justify-content:center;"><span style="font-size:7px;font-weight:900;color:white;text-align:center;line-height:1.1;">Bank<br>Baroda</span></div>`,
+  };
+  return logos[key] || null;
+}
+
+// Contact avatar — initials in a coloured rounded square
+const CONTACT_COLORS = ['#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#06B6D4'];
+function contactAvatar(name) {
+  const parts = name.trim().split(' ');
+  const initials = (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+  const color = CONTACT_COLORS[name.charCodeAt(0) % CONTACT_COLORS.length];
+  return `<div style="width:38px;height:38px;border-radius:10px;background:${color}20;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+    <span style="font-size:13px;font-weight:800;color:${color};">${initials}</span>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════
+const DURING_INDEX = [
+  {type:'recent',  icon:'history', label:'Rahul Sharma',    priority:10, isContact:true},
+  {type:'recent',  icon:'history', label:'Airtel Recharge', priority:9,  merchantKey:'airtel'},
+  {type:'recent',  icon:'history', label:'Electricity Bill',priority:9,  merchantKey:'bescom'},
+  {type:'recent',  icon:'history', label:'Priya Sharma',    priority:8,  isContact:true},
+  {type:'recent',  icon:'history', label:'Zomato Pay',      priority:7},
+  {type:'contact', icon:'person',  label:'Rahul Kumar',     priority:6,  isContact:true},
+  {type:'contact', icon:'person',  label:'Riya Patel',      priority:5,  isContact:true},
+  {type:'upi',  icon:'bolt',            label:'Check Balance',   priority:9},
+  {type:'upi',  icon:'qr_code_scanner', label:'Scan QR',         priority:8},
+  {type:'upi',  icon:'send',            label:'Send Money',      priority:8},
+  {type:'upi',  icon:'account_balance', label:'Bank Transfer',   priority:7},
+  {type:'upi',  icon:'swap_horiz',      label:'Self Transfer',   priority:7},
+  {type:'upi',  icon:'autorenew',       label:'UPI Autopay',     priority:6},
+  {type:'upi',  icon:'how_to_vote',     label:'IPO Mandate',     priority:5},
+  {type:'upi',  icon:'receipt_long',    label:'History',         priority:6},
+  {type:'upi',  icon:'flag',            label:'Raise Complaint', priority:5},
+  {type:'upi',  icon:'bar_chart',       label:'Dispute Status',  priority:5},
+  {type:'upi',  icon:'settings',        label:'UPI Settings',    priority:4},
+  {type:'upi',  icon:'qr_code',         label:'View My QR',      priority:5},
+  {type:'upi',  icon:'badge',           label:'My UPI ID',       priority:5},
+  {type:'upi',  icon:'account_circle',  label:'My UPI Accounts', priority:5},
+  {type:'offer',icon:'local_offer',             label:'UPI Offers',           priority:7},
+  {type:'offer',icon:'credit_card',             label:'Credit Card Offers',   priority:6},
+  {type:'offer',icon:'account_balance_wallet',  label:'Zapp Account Offers',  priority:5},
+  {type:'offer',icon:'shopping_bag',            label:'Myntra Offers',        priority:5, merchantKey:'myntra'},
+  {type:'offer',icon:'restaurant',              label:'Swiggy Offers',        priority:5, merchantKey:'swiggy'},
+  {type:'offer',icon:'diamond',                 label:'Giva Offers',          priority:4, merchantKey:'giva'},
+  {type:'offer',icon:'local_offer',             label:'Debit Card Offers',    priority:4},
+  {type:'offer',icon:'spa',                     label:'Pharma & Health Offers',priority:4},
+  {type:'offer',icon:'star',                    label:'Cash Points Offers',   priority:5},
+  {type:'offer',icon:'card_membership',         label:'Voucher Offers',       priority:4},
+];
+
+// Recently paid contacts (for Send Money intent)
+const RECENT_CONTACTS = [
+  {name:'Rahul Sharma',     paid:'₹500',   ago:'4 weeks ago'},
+  {name:'Priya Patel',      paid:'₹1,200', ago:'2 weeks ago'},
+  {name:'Karthik Rajan',    paid:'₹200',   ago:'1 week ago'},
+  {name:'Meena Subramanian',paid:'₹750',   ago:'3 weeks ago'},
+];
+
+// Linked bank accounts (for Check Balance intent)
+const LINKED_BANKS = [
+  {key:'hdfc',  label:'HDFC Savings – ••4521',  subtext:'UPI linked · Primary'},
+  {key:'idfc',  label:'IDFC FIRST – ••9302',    subtext:'UPI linked'},
+  {key:'kotak', label:'Kotak Mahindra – ••1187', subtext:'UPI linked'},
+  {key:'bob',   label:'Bank of Baroda – ••6643', subtext:'UPI linked'},
+];
+
+const UPI_FULL = [
+  {icon:'bolt',            label:'Check Balance',   subtext:'All linked UPI accounts'},
+  {icon:'send',            label:'Send Money',      subtext:'Pay anyone via UPI'},
+  {icon:'qr_code_scanner', label:'Scan QR',         subtext:'Scan & pay instantly'},
+  {icon:'account_balance', label:'Bank Transfer',   subtext:'NEFT / IMPS / RTGS'},
+  {icon:'swap_horiz',      label:'Self Transfer',   subtext:'Move between your accounts'},
+  {icon:'autorenew',       label:'UPI Autopay',     subtext:'Manage recurring mandates'},
+  {icon:'how_to_vote',     label:'IPO Mandate',     subtext:'Approve IPO requests'},
+  {icon:'receipt_long',    label:'History',         subtext:'View all transactions'},
+  {icon:'flag',            label:'Raise Complaint', subtext:'Passbook & complaints'},
+  {icon:'bar_chart',       label:'Dispute Status',  subtext:'Track UPI disputes'},
+  {icon:'settings',        label:'UPI Settings',    subtext:'Manage UPI preferences'},
+  {icon:'qr_code',         label:'View My QR',      subtext:'Share QR to receive money'},
+  {icon:'badge',           label:'My UPI ID',       subtext:'8281908756@pz'},
+  {icon:'account_circle',  label:'My UPI Accounts', subtext:'Linked bank accounts'},
+];
+
+// Rich offers with cashpoints, tags, merchant keys, new flag
+const OFFERS_FULL = [
+  {icon:'account_balance_wallet', label:'Zapp Account Offers',    subtext:'Exclusive wallet cashbacks',         cashpoints:500,  tags:['offer','wallet','zapp','prepaid']},
+  {icon:'credit_card',            label:'Debit Card Offers',       subtext:'DC cashback deals',                  cashpoints:200,  tags:['offer','debit','card','bank']},
+  {icon:'credit_card',            label:'Credit Card Offers',      subtext:'Exclusive CC cashbacks',             cashpoints:1000, tags:['offer','credit','card','cc']},
+  {icon:'bolt',                   label:'UPI Offers',              subtext:'Cashback on UPI payments',           cashpoints:150,  tags:['offer','upi']},
+  {icon:'shopping_bag',           label:'Myntra Offers',           subtext:'Get ₹200 off on ₹999+',             cashpoints:200,  merchantKey:'myntra', tags:['offer','shop','shopping','myntra']},
+  {icon:'restaurant',             label:'Swiggy Offers',           subtext:'10% off up to ₹80 on food orders',  cashpoints:80,   merchantKey:'swiggy', tags:['offer','food','dining','swiggy']},
+  {icon:'diamond',                label:'Giva Offers',             subtext:'5% off on jewellery | CC only',     cashpoints:300,  merchantKey:'giva',   tags:['offer','jewellery','gift','giva']},
+  {icon:'offline_bolt',           label:'Electricity Offer',       subtext:'₹21 cashpoints | Min ₹300 | Wallet only', cashpoints:21, merchantKey:'bescom', tags:['offer','electricity','bescom','bill','electric']},
+  {icon:'fastfood',               label:'Food & Dining Offers',    subtext:'Restaurants & delivery deals',       cashpoints:60,   tags:['offer','food','dining']},
+  {icon:'medication',             label:'Pharma & Health Offers',  subtext:'Health & pharmacy deals',            cashpoints:100,  tags:['offer','pharma','health','medicine']},
+  {icon:'account_balance',        label:'Loan Offers',             subtext:'Up to ₹500 cashpoints on disbursal',cashpoints:500,  tags:['offer','loan','bank','finance']},
+  {icon:'star',                   label:'Cash Points Offers',      subtext:'Earn & redeem cashpoints',           cashpoints:1000, tags:['offer','cashpoint','points']},
+  {icon:'card_membership',        label:'Voucher Offers',          subtext:'Gift vouchers & coupons',            cashpoints:250,  tags:['offer','voucher','coupon']},
+  {icon:'local_gas_station',      label:'Gas Bill Offer',          subtext:'₹6 cashpoints on gas payment',      cashpoints:6,    tags:['offer','gas','bill']},
+  {icon:'smartphone',             label:'Recharge Offer',          subtext:'₹50 cashpoints on ₹200+ recharge', cashpoints:50,   tags:['offer','recharge','mobile']},
+  {icon:'local_florist',          label:'Flower Aura Offer',       subtext:'₹150 cashpoints on bouquet order',  cashpoints:150,  merchantKey:'flower_aura', isNew:true, avail:true, tags:['offer','flower','florist','flower aura','gift']},
+  {icon:'credit_card',            label:'RuPay CC Offer',          subtext:'2x cashpoints on RuPay transactions',cashpoints:400, isNew:true, tags:['offer','rupay','credit card','cc']},
+  {icon:'shopping_bag',           label:'Shop Offer',              subtext:'₹1000 cashpoints on ₹5000+ spend', cashpoints:1000, tags:['offer','shop','shopping','bill offer','shop offer']},
+];
+
+const BILLS_P2 = [
+  {icon:'tv',           label:'Airtel Recharge',         merchantKey:'airtel', subtext:'Last paid ₹500 · Due in 3 days',    phase2:true, personalized:true, cta:'Repeat'},
+  {icon:'offline_bolt', label:'BESCOM Electricity Bill', merchantKey:'bescom', subtext:'Last paid ₹1,200 · Due in 30 days', phase2:true, personalized:true, cta:'Due Now'},
+  {icon:'smartphone',   label:'Prepaid Mobile Recharge', subtext:'Airtel, Jio, Vi, BSNL',                                  phase2:true},
+];
+
+const FAQS = [
+  {icon:'help_outline', label:'How do I send money via UPI?'},
+  {icon:'help_outline', label:'Why did my UPI payment fail?'},
+  {icon:'help_outline', label:'How do I check UPI transaction history?'},
+  {icon:'help_outline', label:'How do I redeem cash points?'},
+  {icon:'help_outline', label:'Where can I see my available offers?'},
+  {icon:'help_outline', label:'What is BESCOM bill payment?'},
+  {icon:'help_outline', label:'How to pay electricity bill on PayZapp?'},
+];
+
+// Track "New" chip: show once per session
+let _newChipShown = false;
+
+// ═══════════════════════════════════════════
+// ICON HELPERS
+// ═══════════════════════════════════════════
+function psIconHtml(item) {
+  if (item.merchantKey) {
+    const logo = merchantLogo(item.merchantKey);
+    if (logo) return `<div style="width:38px;height:38px;border-radius:10px;background:#F8FAFC;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">${logo}</div>`;
+  }
+  if (item.isContact || item._contact) {
+    return contactAvatar(item.label);
+  }
+  return `<div class="ps-icon"><span class="ms" style="color:var(--pz-blue);font-size:20px;">${item.icon}</span></div>`;
+}
+
+function duringIconHtml(e) {
+  if (e.merchantKey) {
+    const logo = merchantLogo(e.merchantKey);
+    if (logo) return `<div class="suggestion-icon" style="background:#F8FAFC;overflow:hidden;">${logo}</div>`;
+  }
+  if (e.isContact) {
+    const av = contactAvatar(e.label);
+    // reuse contactAvatar but fit suggestion-icon size
+    return av.replace('width:38px;height:38px;border-radius:10px', 'width:36px;height:36px;border-radius:10px');
+  }
+  const bg = e.type === 'recent' ? 'suggestion-icon recent' : 'suggestion-icon';
+  return `<div class="${bg}"><span class="ms" style="color:var(--pz-blue);font-size:20px;">${e.icon}</span></div>`;
+}
+
+// Cashpoints inline badge — shown next to item title in non-V5
+function cpBadge(val) {
+  const display = typeof val === 'number' ? `₹${val} pts` : `${val}`;
+  return `<span style="font-size:10px;font-weight:700;background:#EBF4FF;color:var(--pz-blue);padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:middle;white-space:nowrap;">${display}</span>`;
+}
+
+// Green "New" pill badge
+function newPill() {
+  return `<span style="font-size:9px;font-weight:800;background:#10B981;color:white;padding:2px 7px;border-radius:99px;margin-left:6px;vertical-align:middle;letter-spacing:0.04em;text-transform:uppercase;">New</span>`;
+}
+
+// ═══════════════════════════════════════════
+// DURING-SEARCH LOGIC
+// ═══════════════════════════════════════════
+function scoreDuring(e, q) {
+  const lbl = e.label.toLowerCase();
+  if (!lbl.includes(q)) return -1;
+  let s = e.priority;
+  if (lbl.startsWith(q)) s += 20;
+  if (lbl === q) s += 30;
+  if (e.type === 'recent') s += (q.length >= 3 ? 15 : 5);
+  return s;
+}
+function getDuringSuggestions(q) {
+  if (!q) return [];
+  return DURING_INDEX
+    .map(e => ({...e, score: scoreDuring(e, q)}))
+    .filter(e => e.score >= 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+}
+function hl(lbl, q) {
+  if (!q) return lbl;
+  const i = lbl.toLowerCase().indexOf(q.toLowerCase());
+  if (i === -1) return lbl;
+  return lbl.slice(0, i) + `<span class="match">${lbl.slice(i, i + q.length)}</span>` + lbl.slice(i + q.length);
+}
+
+function renderDuring(q) {
+  const sl = document.getElementById('suggestionList');
+  if (!q) { sl.innerHTML = ''; return; }
+  const results = getDuringSuggestions(q);
+  if (results.length === 0) {
+    const fb = DURING_INDEX.filter(e => e.type === 'upi').slice(0, 3);
+    sl.innerHTML = `<div class="zero-state">
+      <div style="font-size:40px;margin-bottom:12px;">🔍</div>
+      <div class="zero-state-msg">No results for "<strong>${q}</strong>"</div>
+      <div class="zero-state-label">Try these instead</div>
+      <div class="zero-tiles">${fb.map(e => `
+        <div class="zero-tile">
+          <div style="width:36px;height:36px;border-radius:10px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
+            <span class="ms" style="color:var(--pz-blue);font-size:20px;">${e.icon}</span>
+          </div>
+          <span style="font-size:10px;font-weight:600;color:#475569;text-align:center;line-height:1.3;">${e.label}</span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+    return;
+  }
+  let html = results.map(e => `
+    <div class="suggestion-row" onclick="triggerPostSearch('${q}')">
+      ${duringIconHtml(e)}
+      <div class="suggestion-text flex-1 min-w-0">
+        <div class="suggestion-primary">${hl(e.label, q)}</div>
+      </div>
+      <span class="ms suggestion-chevron">chevron_right</span>
+    </div>`).join('');
+  html += `<div class="suggestion-row" style="border-bottom:none;" onclick="triggerPostSearch('${q}')">
+    <div style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+      <span class="ms" style="color:var(--pz-blue);font-size:20px;">search</span>
+    </div>
+    <div class="suggestion-text flex-1 min-w-0">
+      <div class="suggestion-primary" style="color:var(--pz-blue);">Search for "<span class="match">${q}</span>"</div>
+    </div>
+  </div>`;
+  sl.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════
+// POST-SEARCH: SMART RESULT BUILDER
+// ═══════════════════════════════════════════
+let currentPSVariant = 1;
+let currentPSQuery = '';
+
+function getPostResults(q) {
+  if (!q) return {upi:[],offers:[],bills:[],faqs:[],contacts:[],banks:[]};
+  const ql = q.toLowerCase().trim();
+
+  // ── Intent flags ──
+  const isSend      = ['send','se ','pay any'].some(k=>ql.startsWith(k)) || ql==='se' || ql==='sen';
+  const isBalance   = ql.includes('balance') || ql.includes('chk') || ql==='check';
+  const isRecharge  = (ql.startsWith('re') && !ql.includes('reward') && !ql.includes('recent')) || ql.includes('recharge');
+  const isElec      = ['electricity','electric','elec','bescom'].some(k=>ql.includes(k));
+  const isFlower    = ['flower aura','flower','florist'].some(k=>ql.includes(k));
+  const isCashpts   = ['cashpoint','cash point'].some(k=>ql.includes(k));
+  const isScan      = ql.includes('scan') || ql.includes('qr');
+  const isLoan      = ql.includes('loan');
+  const isCredit    = ql.includes('credit card') || (ql.includes('credit') && !ql.includes('cashback'));
+  const isRupay     = ql.includes('rupay');
+  const isGas       = ql.includes('gas');
+  const isShop      = ['shop offer','shopping offer'].some(k=>ql.includes(k)) || (ql.includes('shop') && ql.includes('offer'));
+  const isFood      = ['food offer','dining offer','swiggy offer'].some(k=>ql.includes(k));
+  const isPharma    = ['pharma offer','health offer'].some(k=>ql.includes(k));
+  const isBillOffer = ['bill offer','bill pay offer','bills offer'].some(k=>ql.includes(k));
+  const isRechOffer = ['recharge offer','mobile offer'].some(k=>ql.includes(k));
+  const isBankOffer = ['bank offer'].some(k=>ql.includes(k));
+  const isGenericOffer = ql === 'offer' || ql === 'offers' || ql.startsWith('offer') || ql.includes('reward');
+
+  // ── UPI ──
+  let upi = [], contacts = [], banks = [];
+  if (isSend) {
+    contacts = RECENT_CONTACTS;
+    upi = [UPI_FULL.find(u=>u.label==='Send Money')].filter(Boolean);
+  } else if (isBalance) {
+    banks = LINKED_BANKS;
+    upi = []; // banks replace the UPI check balance row
+  } else if (isScan) {
+    upi = [UPI_FULL.find(u=>u.label==='Scan QR')].filter(Boolean);
+  } else {
+    function scoreUPI(item) {
+      const t = item.label.toLowerCase();
+      if (t.startsWith(ql)) return 3;
+      if (t.includes(ql)) return 2;
+      return ql.split(' ').some(w=>w.length>2&&t.includes(w)) ? 1 : 0;
+    }
+    upi = UPI_FULL.filter(u=>scoreUPI(u)>0).sort((a,b)=>scoreUPI(b)-scoreUPI(a)).slice(0,4);
+    const upiKW=['upi','pay','transfer','account','mandate','ipo','autopay','history','complaint','settings'];
+    if (!upi.length && upiKW.some(k=>ql.includes(k))) upi = UPI_FULL.slice(0,3);
+  }
+
+  // ── Offers ──
+  let offers = [];
+  if (isFlower) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&o.tags.includes('flower aura'));
+  } else if (isCashpts) {
+    offers = [...OFFERS_FULL].sort((a,b)=>(b.cashpoints||0)-(a.cashpoints||0));
+    // Mark new for first-time display
+    if (!_newChipShown) { _newChipShown = true; }
+  } else if (isElec) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&o.tags.includes('electricity'));
+  } else if (isLoan) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&o.tags.includes('loan'));
+  } else if (isCredit) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&(o.tags.includes('credit')||o.tags.includes('cc')));
+  } else if (isRupay) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&o.tags.includes('rupay'));
+  } else if (isGas) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&o.tags.includes('gas'));
+  } else if (isShop) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&(o.tags.includes('shop')||o.tags.includes('myntra')));
+  } else if (isFood) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&(o.tags.includes('food')||o.tags.includes('swiggy')));
+  } else if (isPharma) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&o.tags.includes('pharma'));
+  } else if (isBillOffer) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&(o.tags.includes('bill')||o.tags.includes('electricity')||o.tags.includes('gas')));
+  } else if (isRechOffer) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&o.tags.includes('recharge'));
+  } else if (isBankOffer) {
+    offers = OFFERS_FULL.filter(o=>o.tags&&(o.tags.includes('bank')||o.tags.includes('loan')));
+  } else if (isGenericOffer) {
+    offers = OFFERS_FULL.slice(0,6);
+  } else {
+    function scoreOffer(o) {
+      const t = (o.label+' '+(o.tags||[]).join(' ')).toLowerCase();
+      if (t.startsWith(ql)) return 3;
+      if (t.includes(ql)) return 2;
+      return ql.split(' ').some(w=>w.length>2&&t.includes(w)) ? 1 : 0;
+    }
+    offers = OFFERS_FULL.filter(o=>scoreOffer(o)>0).sort((a,b)=>scoreOffer(b)-scoreOffer(a));
+    const offerKW=['offer','reward','cashback','discount','swiggy','myntra','giva','bescom'];
+    if (!offers.length && offerKW.some(k=>ql.includes(k))) offers = OFFERS_FULL.slice(0,4);
+  }
+
+  // ── Bills ──
+  let bills = [];
+  if (isRecharge && !isRechOffer) {
+    bills = [BILLS_P2[0], BILLS_P2[2]]; // Airtel first, then Prepaid
+  } else if (isElec) {
+    bills = [BILLS_P2[1]]; // BESCOM
+  } else {
+    const billKW=['bescom','electricity','bill','mobile','dth','recharge','gas','prepaid'];
+    function scoreBill(b) {
+      const t = b.label.toLowerCase();
+      if (t.includes(ql)) return 2;
+      return billKW.some(k=>ql.includes(k)&&t.includes(k)) ? 1 : 0;
+    }
+    bills = BILLS_P2.filter(b=>scoreBill(b)>0).sort((a,b)=>scoreBill(b)-scoreBill(a));
+    if (!bills.length && billKW.some(k=>ql.includes(k))) bills = BILLS_P2.slice(0,2);
+  }
+
+  // ── FAQs ──
+  const faqKW=['how','why','what','fail','help','redeem','history'];
+  let faqs = FAQS.filter(f=>f.label.toLowerCase().includes(ql));
+  if (!faqs.length && faqKW.some(k=>ql.includes(k))) faqs = FAQS.slice(0,2);
+
+  return {
+    upi:      upi.slice(0,4),
+    offers:   offers.slice(0,6),
+    bills:    bills.slice(0,3),
+    faqs:     faqs.slice(0,2),
+    contacts: contacts,
+    banks:    banks,
+  };
+}
+
+// ═══════════════════════════════════════════
+// POST-SEARCH ROW RENDERERS
+// ═══════════════════════════════════════════
+function psRow(item, withSubtext, filledCta) {
+  const sub = withSubtext && item.subtext ? `<div class="ps-subtext">${item.subtext}</div>` : '';
+  const showNew = item.isNew;
+  // Show cashpoints badge inline next to title only in non-V5 (withSubtext=false) for offer items
+  const cpTag = (!withSubtext && item.cashpoints) ? cpBadge(item.cashpoints) : '';
+  const titleBadge = (showNew ? newPill() : '') + cpTag;
+  let cta;
+  if (item.avail) {
+    cta = `<button class="btn-filled" style="margin-left:8px;padding:7px 12px;font-size:12px;white-space:nowrap;">Avail Now</button>`;
+  } else if (item.label === 'Check Balance') {
+    cta = `<button class="btn-ghost" style="margin-left:8px;padding:6px 12px;font-size:12px;">Check</button>`;
+  } else if (item.cta) {
+    cta = (filledCta && item.cta !== 'Repeat' && item.cta !== 'Due Now')
+      ? `<button class="btn-filled" style="margin-left:8px;padding:7px 12px;font-size:12px;white-space:nowrap;">${item.cta}</button>`
+      : `<button class="btn-ghost" style="margin-left:8px;padding:7px 12px;font-size:12px;white-space:nowrap;">${item.cta}</button>`;
+  } else {
+    cta = `<span class="ms ps-chevron">chevron_right</span>`;
+  }
+  return `<div class="ps-row">${psIconHtml(item)}<div class="flex-1 min-w-0"><div class="ps-title">${item.label}${titleBadge}</div>${sub}</div>${cta}</div>`;
+}
+
+// Contact suggestion row (Send Money intent)
+function contactRow(c, withSubtext) {
+  const av = contactAvatar(c.name);
+  const sub = withSubtext ? `<div class="ps-subtext">You paid ${c.paid} · ${c.ago}</div>` : '';
+  return `<div class="ps-row">${av}<div class="flex-1 min-w-0"><div class="ps-title">${c.name}</div>${sub}</div><button class="btn-ghost" style="margin-left:8px;padding:7px 12px;font-size:12px;">Repeat</button></div>`;
+}
+
+// Bank account row (Check Balance intent)
+function bankRow(b, withSubtext) {
+  const logo = merchantLogo(b.key);
+  const iconEl = logo
+    ? `<div style="width:38px;height:38px;border-radius:10px;background:#F8FAFC;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">${logo}</div>`
+    : `<div class="ps-icon"><span class="ms" style="color:var(--pz-blue);font-size:20px;">account_balance</span></div>`;
+  const sub = withSubtext ? `<div class="ps-subtext">${b.subtext}</div>` : '';
+  return `<div class="ps-row">${iconEl}<div class="flex-1 min-w-0"><div class="ps-title">${b.label}</div>${sub}</div><button class="btn-ghost" style="margin-left:8px;padding:6px 12px;font-size:12px;">Check</button></div>`;
+}
+
+// Section header + rows
+function psSection(label, items, total, withSubtext, filledCta) {
+  if (!items.length) return '';
+  const rows = items.map(i => psRow(i, withSubtext, filledCta)).join('');
+  const more = total > items.length ? `<span style="font-size:12px;font-weight:600;color:var(--pz-blue);cursor:pointer;white-space:nowrap;">Show more →</span>` : '';
+  const hdr = `<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px;">
+    <span style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#94A3B8;">${label}</span>${more}</div>`;
+  return hdr + rows;
+}
+
+function psFaqSection(faqs) {
+  if (!faqs.length) return '';
+  const hdr = `<div style="display:flex;align-items:center;padding:14px 16px 6px;"><span style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#94A3B8;">FAQs</span></div>`;
+  return hdr + faqs.map(i => `<div class="ps-row" style="opacity:0.6;"><div class="ps-icon"><span class="ms" style="color:var(--pz-blue);font-size:20px;">${i.icon}</span></div><div class="flex-1 min-w-0"><div class="ps-title" style="color:#64748B;font-weight:500;">${i.label}</div></div><span class="ms ps-chevron">chevron_right</span></div>`).join('');
+}
+
+function contactSection(contacts, withSubtext) {
+  if (!contacts.length) return '';
+  const hdr = `<div style="display:flex;align-items:center;padding:14px 16px 6px;"><span style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#94A3B8;">Suggestions</span></div>`;
+  return hdr + contacts.map(c => contactRow(c, withSubtext)).join('');
+}
+
+function bankSection(banks, withSubtext) {
+  if (!banks.length) return '';
+  const hdr = `<div style="display:flex;align-items:center;padding:14px 16px 6px;"><span style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#94A3B8;">Linked Accounts</span></div>`;
+  return hdr + banks.map(b => bankRow(b, withSubtext)).join('');
+}
+
+// ═══════════════════════════════════════════
+// RENDER VARIANTS
+// ═══════════════════════════════════════════
+function renderPostSearch(variant, query) {
+  const el = document.getElementById('postSearchResults');
+  const r = getPostResults(query);
+  const hasAny = r.upi.length||r.offers.length||r.bills.length||r.contacts.length||r.banks.length;
+
+  const names = ['','Strong Top Match','Soft Top Match','Group-First','Blended Fallback','Group-First + Subtext','Category Chips'];
+  document.getElementById('variantBadge').textContent = `Post-Search · V${variant} · ${names[variant]}`;
+
+  if (!hasAny && !r.faqs.length) {
+    const fb = UPI_FULL.slice(0,3);
+    el.innerHTML = `<div class="zero-state">
+      <div style="font-size:40px;margin-bottom:12px;">🔍</div>
+      <div class="zero-state-msg">No results for "<strong>${query}</strong>"</div>
+      <div class="zero-state-label">Try these instead</div>
+      <div class="zero-tiles">${fb.map(e=>`<div class="zero-tile"><div style="width:36px;height:36px;border-radius:10px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;margin-bottom:6px;"><span class="ms" style="color:var(--pz-blue);font-size:20px;">${e.icon}</span></div><span style="font-size:10px;font-weight:600;color:#475569;text-align:center;line-height:1.3;">${e.label}</span></div>`).join('')}</div>
+      <button onclick="goBackFromPost()" style="margin-top:18px;width:100%;padding:12px;background:transparent;border:1.5px solid #BFDBFE;border-radius:12px;font-size:13px;font-weight:600;color:var(--pz-blue);cursor:pointer;">Browse All Categories</button>
+    </div>`;
+    return;
+  }
+
+  const phase2Notice = r.bills.length ? `<div class="phase2-notice"><span class="ms" style="font-size:16px;color:#D97706;">info</span>Phase 2 items shown for prototype review</div>` : '';
+  const faqSec = psFaqSection(r.faqs);
+  const ql = query.toLowerCase().trim();
+  const isCashpts = ['cashpoint','cash point'].some(k=>ql.includes(k));
+  const isFlower  = ['flower aura','flower','florist'].some(k=>ql.includes(k));
+
+  // Offers header suffix no longer needed — cashpoints shown per-row inline
+  const isCashpts = ['cashpoint','cash point'].some(k=>ql.includes(k));
+  const isFlower  = ['flower aura','flower','florist'].some(k=>ql.includes(k));
+
+  let html = '';
+
+  if (variant === 1) {
+    const top = (r.contacts.length||r.banks.length) ? null : (r.upi[0]||r.offers[0]);
+    const restUpi = (top && top===r.upi[0]) ? r.upi.slice(1) : r.upi;
+    html = phase2Notice;
+    if (top) {
+      html += `<div class="top-match-card"><div class="top-match-label">Top Match</div><div class="top-match-row">
+        <div class="top-match-icon">${psIconHtml(top)}</div>
+        <div class="top-match-title">${top.label}</div>
+        <button class="btn-filled">${top.avail?'Avail Now':'Open'}</button></div></div>`;
+    }
+    html += contactSection(r.contacts, false);
+    html += bankSection(r.banks, false);
+    html += psSection('UPI', restUpi, UPI_FULL.length, false, true);
+    html += psSection('Offers & Rewards', r.offers, OFFERS_FULL.length, false, true);
+    html += r.bills.length ? psSection('Bills & Recharge · Phase 2', r.bills, BILLS_P2.length, false, true) : '';
+    html += faqSec;
+
+  } else if (variant === 2) {
+    const top = (r.contacts.length||r.banks.length) ? null : (r.upi[0]||r.offers[0]);
+    const restUpi = (top && top===r.upi[0]) ? r.upi.slice(1) : r.upi;
+    html = phase2Notice;
+    if (top) {
+      html += `<div class="top-result-pill">Top Result</div>
+        <div class="ps-row" style="border-bottom:1px solid #EFF6FF;margin-bottom:2px;">
+          ${psIconHtml(top)}
+          <div class="flex-1 min-w-0"><div class="ps-title">${top.label}</div></div>
+          <button class="btn-ghost" style="margin-left:8px;">${top.avail?'Avail Now':'Open'}</button>
+        </div>
+        <div style="height:1px;background:#F1F5F9;margin:8px 0;"></div>`;
+    }
+    html += contactSection(r.contacts, false);
+    html += bankSection(r.banks, false);
+    html += psSection('UPI', restUpi, UPI_FULL.length, false, false);
+    html += psSection('Offers & Rewards', r.offers, OFFERS_FULL.length, false, false);
+    html += r.bills.length ? psSection('Bills & Recharge · Phase 2', r.bills, BILLS_P2.length, false, false) : '';
+    html += faqSec;
+
+  } else if (variant === 3) {
+    html = phase2Notice;
+    html += contactSection(r.contacts, false);
+    html += bankSection(r.banks, false);
+    html += psSection('UPI', r.upi, UPI_FULL.length, false, false);
+    html += psSection('Offers & Rewards', r.offers, OFFERS_FULL.length, false, false);
+    html += r.bills.length ? psSection('Bills & Recharge · Phase 2', r.bills, BILLS_P2.length, false, false) : '';
+    html += faqSec;
+
+  } else if (variant === 4) {
+    html = phase2Notice;
+    html += `<div style="font-size:12px;color:#94A3B8;padding:12px 16px 4px;">Results for <strong style="color:#1E293B;">"${query}"</strong></div>`;
+    html += r.contacts.map(c=>contactRow(c,false)).join('');
+    html += r.banks.map(b=>bankRow(b,false)).join('');
+    html += r.upi.map(i=>psRow(i,false,false)).join('');
+    if (r.offers.length) { html+=`<div style="height:1px;background:#F1F5F9;margin:6px 0;"></div>`; html+=r.offers.map(i=>psRow(i,false,false)).join(''); }
+    if (r.bills.length)  { html+=`<div style="height:1px;background:#F1F5F9;margin:6px 0;"></div>`; html+=r.bills.map(i=>psRow(i,false,false)).join(''); }
+    if (r.faqs.length)   { html+=`<div style="height:1px;background:#F1F5F9;margin:6px 0;"></div>`; html+=psFaqSection(r.faqs); }
+
+  } else if (variant === 5) {
+    html = `<div style="margin:10px 16px;background:#F0FDF4;border:1px solid #BBF7D0;border-radius:10px;padding:8px 12px;font-size:11px;font-weight:700;color:#059669;display:flex;align-items:center;gap:6px;"><span class="ms" style="font-size:16px;color:#059669;">assignment</span>Phase 2 Preview — Subtext visible</div>`;
+    html += phase2Notice;
+    html += contactSection(r.contacts, true);
+    html += bankSection(r.banks, true);
+    html += psSection('UPI', r.upi, UPI_FULL.length, true, true);
+    html += psSection('Offers & Rewards', r.offers, OFFERS_FULL.length, true, true);
+    html += r.bills.length ? psSection('Bills & Recharge · Phase 2', r.bills, BILLS_P2.length, true, true) : '';
+    html += faqSec;
+
+  } else if (variant === 6) {
+    const activeCat = window._v6cat || 'all';
+    const cats = [{id:'all',label:'All'},{id:'upi',label:'UPI'},{id:'offers',label:'Offers'},{id:'bills',label:'Bills · P2'}];
+    const chipBar = `<div style="display:flex;gap:8px;padding:4px 16px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #F1F5F9;flex-shrink:0;">
+      ${cats.map(c=>`<button onclick="window._v6cat='${c.id}';renderPostSearch(6,'${query}')"
+        style="flex-shrink:0;padding:7px 16px;border-radius:20px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;
+          border:1.5px solid ${activeCat===c.id?'var(--pz-blue)':'#E2E8F0'};
+          background:${activeCat===c.id?'var(--pz-blue)':'white'};
+          color:${activeCat===c.id?'white':'#475569'};">${c.label}</button>`).join('')}
+    </div>`;
+    html = phase2Notice + chipBar;
+    const showU = activeCat==='all'||activeCat==='upi';
+    const showO = activeCat==='all'||activeCat==='offers';
+    const showB = (activeCat==='all'||activeCat==='bills') && r.bills.length;
+    if (showU) { html+=contactSection(r.contacts,false); html+=bankSection(r.banks,false); html+=psSection('UPI',r.upi,UPI_FULL.length,false,false); }
+    if (showO) html+=psSection('Offers & Rewards',r.offers,OFFERS_FULL.length,false,false);
+    if (showB) html+=psSection('Bills & Recharge · Phase 2',r.bills,BILLS_P2.length,false,false);
+    if (!showU&&!showO&&!showB&&activeCat!=='all') html+=`<div style="padding:40px 16px;text-align:center;color:#94A3B8;font-size:13px;">No results in this category for "<strong style="color:#1E293B;">${query}</strong>"</div>`;
+    html += faqSec;
+  }
+
+  html += '<div style="height:32px;"></div>';
+  el.innerHTML = html;
+  el.scrollTop = 0;
+}
+
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+const s1 = document.getElementById('screen1');
+const s2 = document.getElementById('screen2');
+const s3 = document.getElementById('screen3');
+const s4 = document.getElementById('screen4');
+const searchInput = document.getElementById('searchInput');
+const liveInput   = document.getElementById('liveSearchInput');
+const tickerWrap  = document.getElementById('tickerWrap');
+const clearBtn    = document.getElementById('clearSearchBtn');
+const badge       = document.getElementById('variantBadge');
+
+function slide(next, prev) {
+  next.style.display = 'flex';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    next.classList.remove('s-hidden'); next.classList.add('s-active');
+    prev.classList.remove('s-active'); prev.classList.add('s-hidden');
+  }));
+}
+function hideAfter(el) { setTimeout(() => { el.style.display = 'none'; }, 380); }
+
+function goHome() {
+  searchInput.blur(); liveInput.blur();
+  s1.classList.remove('s-hidden'); s1.classList.add('s-active');
+  [s2, s3, s4].forEach(s => { s.classList.remove('s-active'); s.classList.add('s-hidden'); hideAfter(s); });
+  searchInput.value = ''; liveInput.value = '';
+  document.getElementById('suggestionList').innerHTML = '';
+  tickerWrap.style.opacity = '1';
+  badge.textContent = 'Pre-Search';
+}
+
+function goPreSearch() {
+  slide(s2, s1);
+  setTimeout(() => { searchInput.focus(); }, 360);
+  badge.textContent = 'Pre-Search';
+}
+
+function goDuringSearch(q) {
+  liveInput.value = q || '';
+  clearBtn.classList.toggle('hidden', !q);
+  slide(s3, s2);
+  renderDuring(q || '');
+  setTimeout(() => { liveInput.focus(); }, 360);
+  badge.textContent = 'During Search · V1 · 1 Char';
+}
+
+function triggerPostSearch(q) {
+  currentPSQuery = q;
+  window._v6cat = 'all';
+  document.getElementById('psQueryDisplay').textContent = q;
+  // Highlight matching chip
+  document.querySelectorAll('.kw-chip').forEach(c => {
+    c.classList.toggle('kw-active', c.textContent.toLowerCase().includes(q.toLowerCase()) || q.toLowerCase().includes(c.getAttribute('onclick').replace("applyKeyword('","").replace("')","").toLowerCase()));
+  });
+  // Reset to V1
+  currentPSVariant = 1;
+  document.querySelectorAll('.ps-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.v === '1');
+  });
+  renderPostSearch(1, q);
+  slide(s4, s3);
+  hideAfter(s3);
+  badge.textContent = `Post-Search · V1 · Strong Top Match`;
+}
+
+function applyKeyword(kw) {
+  // Update query display and re-render without leaving post-search
+  currentPSQuery = kw;
+  document.getElementById('psQueryDisplay').textContent = kw;
+  liveInput.value = kw;
+  document.querySelectorAll('.kw-chip').forEach(c => {
+    const chipKw = c.getAttribute('onclick').replace("applyKeyword('","").replace("')","");
+    c.classList.toggle('kw-active', chipKw === kw);
+  });
+  renderPostSearch(currentPSVariant, kw);
+}
+
+function goBackFromPost() {
+  liveInput.value = currentPSQuery;
+  clearBtn.classList.toggle('hidden', !currentPSQuery);
+  slide(s3, s4);
+  hideAfter(s4);
+  renderDuring(currentPSQuery);
+  setTimeout(() => { liveInput.focus(); }, 360);
+  badge.textContent = 'During Search · V1 · 1 Char';
+}
+
+// ═══════════════════════════════════════════
+// EVENT WIRING
+// ═══════════════════════════════════════════
+document.getElementById('searchBtn').addEventListener('click', goPreSearch);
+
+document.getElementById('backBtn2').addEventListener('click', goHome);
+
+searchInput.addEventListener('focus',  () => { tickerWrap.style.opacity = '0'; });
+searchInput.addEventListener('blur',   () => { if (!searchInput.value) tickerWrap.style.opacity = '1'; });
+searchInput.addEventListener('input',  () => {
+  const v = searchInput.value;
+  tickerWrap.style.opacity = v ? '0' : '1';
+  if (v.length >= 1) goDuringSearch(v);
+});
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && searchInput.value) triggerPostSearch(searchInput.value);
+});
+
+document.getElementById('backBtn3').addEventListener('click', () => {
+  liveInput.blur();
+  slide(s2, s3); hideAfter(s3);
+  searchInput.value = liveInput.value;
+  tickerWrap.style.opacity = liveInput.value ? '0' : '1';
+  setTimeout(() => { searchInput.focus(); }, 360);
+  badge.textContent = 'Pre-Search';
+});
+
+liveInput.addEventListener('input', () => {
+  const v = liveInput.value;
+  clearBtn.classList.toggle('hidden', !v);
+  if (!v) {
+    document.getElementById('suggestionList').innerHTML = '';
+    slide(s2, s3); hideAfter(s3);
+    searchInput.value = '';
+    tickerWrap.style.opacity = '1';
+    setTimeout(() => { searchInput.focus(); }, 360);
+    badge.textContent = 'Pre-Search';
+    return;
+  }
+  renderDuring(v);
+});
+liveInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && liveInput.value) triggerPostSearch(liveInput.value);
+});
+
+clearBtn.addEventListener('click', () => {
+  liveInput.value = '';
+  clearBtn.classList.add('hidden');
+  document.getElementById('suggestionList').innerHTML = '';
+  liveInput.focus();
+});
+
+document.getElementById('backBtn4').addEventListener('click', goBackFromPost);
+document.getElementById('editSearchBtn').addEventListener('click', goBackFromPost);
+
+// Variant tabs
+document.getElementById('psTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('.ps-tab');
+  if (!btn) return;
+  const v = parseInt(btn.dataset.v);
+  currentPSVariant = v;
+  window._v6cat = 'all'; // reset category filter on tab switch
+  document.querySelectorAll('.ps-tab').forEach(t => t.classList.toggle('active', t.dataset.v === btn.dataset.v));
+  renderPostSearch(v, currentPSQuery);
+});
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(r => console.log('SW registered:', r.scope))
+      .catch(e => console.log('SW error:', e));
+  });
+}
+</script>
+</body>
+</html>
